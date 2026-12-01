@@ -2,7 +2,7 @@
  * 東京趣味令処ん ごるふくらぶ 予約・キャンセル自動連携 ＆ 連番自動補正 ＆ LINE通知 ＆ 自動アーカイブ
  */
 function syncAndRenumberGolfReservations() {
-  const PROCESSED_LABEL_NAME = "ゴルフ予約処理済";
+  const PROCESSED_LABEL_NAME = "⛳️";
   const CALENDAR_LOCATION = "東京趣味令処ん ごるふくらぶ";
   const calendar = CalendarApp.getDefaultCalendar();
   let label = GmailApp.getUserLabelByName(PROCESSED_LABEL_NAME);
@@ -93,14 +93,16 @@ function handleCancelEmails(calendar, label, labelName) {
         const searchEnd = new Date(parsed.endTime.getTime() + 30 * 60 * 1000);
         const events = calendar.getEvents(searchStart, searchEnd, { search: "練習" });
         for (const ev of events) {
-          const title = ev.getTitle();
-          Logger.log(`キャンセル対象の予定を削除: ${title} (${ev.getStartTime().toLocaleString("ja-JP")})`);
-          cancelledList.push({
-            title: title,
-            startTime: parsed.startTime,
-            endTime: parsed.endTime
-          });
-          ev.deleteEvent();
+          if (ev.getStartTime() < parsed.endTime && ev.getEndTime() > parsed.startTime) {
+            const title = ev.getTitle();
+            Logger.log(`キャンセル対象の予定を削除: ${title} (${ev.getStartTime().toLocaleString("ja-JP")})`);
+            cancelledList.push({
+              title: title,
+              startTime: parsed.startTime,
+              endTime: parsed.endTime
+            });
+            ev.deleteEvent();
+          }
         }
         isProcessed = true;
       }
@@ -157,22 +159,21 @@ function sendCancelNotifications(cancelledList) {
 }
 
 /**
- * LINE Messaging API を使ってプッシュ通知を送信
+ * LINE Messaging API を使ってプッシュ通知を送信（push限定）
  */
 function sendLineMessage(messageText) {
   const props = PropertiesService.getScriptProperties();
   const token = (props.getProperty("LINE_CHANNEL_ACCESS_TOKEN") || "").trim();
   const userId = (props.getProperty("LINE_USER_ID") || "").trim();
-  if (!token) {
-    Logger.log("LINE_CHANNEL_ACCESS_TOKEN が未設定のためLINE通知をスキップしました。");
+  if (!token || !userId) {
+    Logger.log("LINE_CHANNEL_ACCESS_TOKEN または LINE_USER_ID が未設定のためLINE通知をスキップしました。");
     return;
   }
-  const url = userId
-    ? "https://api.line.me/v2/bot/message/push"
-    : "https://api.line.me/v2/bot/message/broadcast";
-  const payload = userId
-    ? { to: userId, messages: [{ type: "text", text: messageText }] }
-    : { messages: [{ type: "text", text: messageText }] };
+  const url = "https://api.line.me/v2/bot/message/push";
+  const payload = {
+    to: userId,
+    messages: [{ type: "text", text: messageText }]
+  };
   const options = {
     method: "post",
     headers: {
