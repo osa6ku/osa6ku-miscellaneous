@@ -50,9 +50,8 @@ function handleNewBookings(calendar, label, labelName, location) {
             location: location,
             description: "GASにより自動登録された予約です。"
           });
-          // 予定自体のリマインダー通知（開始30分前・15分前）
+          // 予定自体のリマインダー通知（開始15分前のみ）
           ev.removeAllReminders();
-          ev.addPopupReminder(30);
           ev.addPopupReminder(15);
           newlyCreated.push({
             event: ev,
